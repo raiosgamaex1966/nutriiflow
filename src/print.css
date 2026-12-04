@@ -1,0 +1,68 @@
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 20mm;
+    size: A4;
+  }
+
+  body {
+    background: white;
+    color: black;
+  }
+
+  /* Hide UI elements */
+  header,
+  nav,
+  aside,
+  footer,
+  .no-print,
+  button {
+    display: none !important;
+  }
+
+  /* Show print specific */
+  .print-only {
+    display: block !important;
+  }
+
+  /* Reset layout constraints */
+  .container,
+  .max-w-7xl,
+  .grid {
+    max-width: none !important;
+    width: 100% !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .card {
+    border: 1px solid #ddd !important;
+    break-inside: avoid;
+    box-shadow: none !important;
+    margin-bottom: 20px;
+  }
+
+  /* Typography for print */
+  h1 {
+    font-size: 24pt;
+    margin-bottom: 10mm;
+  }
+
+  h2 {
+    font-size: 18pt;
+    color: #333;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 5px;
+  }
+
+  p,
+  li {
+    font-size: 12pt;
+  }
+}

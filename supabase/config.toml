@@ -1,0 +1,27 @@
+# RCS Prime NutriFlow - Supabase Local & Edge Functions Config
+# Preencha com o project_id do seu novo projeto Supabase ao fazer deploy.
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[functions.whatsapp-instances]
+verify_jwt = true
+
+[functions.nf-webhook-evolution]
+verify_jwt = false
+
+[functions.whatsapp-dispatcher]
+verify_jwt = true
+
+[functions.generate-diet-suggestion]
+verify_jwt = true
+
+[functions.create-checkout]
+verify_jwt = true
+
+[functions.stripe-webhook]
+verify_jwt = false

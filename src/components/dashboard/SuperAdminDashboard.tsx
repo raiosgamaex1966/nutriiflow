@@ -1,0 +1,216 @@
+import { useAppState } from "@/contexts/AppStateContext";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Activity, Bot, Building2, CheckCircle2, DollarSign, MessageSquare, ShieldAlert } from "lucide-react";
+import { toast } from "sonner";
+import type { SubscriptionPlan, SubscriptionStatus } from "@/types/nutriflow";
+
+export function SuperAdminDashboard() {
+  const { db, toggleTenantStatus, toggleTenantClinicMode, updateTenantPlan } = useAppState();
+
+  const activeTenants = db.tenants.filter((t) => t.status === "active" || t.status === "trialing");
+  const totalMrr = db.tenants
+    .filter((t) => t.status === "active")
+    .reduce((acc, t) => acc + t.mrr, 0);
+  const totalPatients = db.tenants.reduce((acc, t) => acc + t.patientsCount, 0);
+  const totalAiRequests = db.tenants.reduce((acc, t) => acc + t.aiUsedMonth, 0);
+  const totalWhatsappMsgs = db.tenants.reduce((acc, t) => acc + t.whatsappMessagesMonth, 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Painel Super Admin SaaS</h1>
+          <p className="text-sm text-muted-foreground">
+            Administração global de clínicas, cobranças, consumo de OpenAI e saúde dos webhooks WhatsApp
+          </p>
+        </div>
+        <Badge variant="outline" className="w-fit border-primary/40 text-primary">
+          Infraestrutura Multi-Tenant Ativa
+        </Badge>
+      </div>
+
+      {/* KPIs Globais SaaS */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">MRR (Receita Mensal)</CardTitle>
+            <DollarSign className="h-4 w-4 text-emerald-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">R$ {totalMrr.toFixed(2).replace(".", ",")}</div>
+            <p className="text-xs text-muted-foreground">{activeTenants.length} workspaces ativos</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Clínicas / Tenants</CardTitle>
+            <Building2 className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{db.tenants.length}</div>
+            <p className="text-xs text-muted-foreground">{totalPatients} pacientes na plataforma</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Consumo IA (Mês)</CardTitle>
+            <Bot className="h-4 w-4 text-amber-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalAiRequests} reqs</div>
+            <p className="text-xs text-muted-foreground">Custo est. OpenAI: US$ {(totalAiRequests * 0.0022).toFixed(2)}</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">Mensagens WhatsApp</CardTitle>
+            <MessageSquare className="h-4 w-4 text-primary" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalWhatsappMsgs}</div>
+            <p className="text-xs text-muted-foreground">Protegidas por Anti-Ban 7 camadas</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Gestão de Tenants */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Gestão de Assinantes (Workspaces)</CardTitle>
+          <CardDescription>
+            Controle planos, limites de pacientes/IA, inadimplência e bloqueio de acesso
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {db.tenants.map((tenant) => {
+            const aiPct = Math.min(100, Math.round((tenant.aiUsedMonth / tenant.aiMonthlyLimit) * 100));
+            return (
+              <div key={tenant.id} className="p-4 rounded-xl border space-y-3">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold">{tenant.name}</h3>
+                      <Badge
+                        variant={
+                          tenant.status === "active"
+                            ? "default"
+                            : tenant.status === "past_due"
+                            ? "destructive"
+                            : "secondary"
+                        }
+                      >
+                        {tenant.status === "active"
+                          ? "Ativo"
+                          : tenant.status === "past_due"
+                          ? "Inadimplente"
+                          : tenant.status === "suspended"
+                          ? "Suspenso"
+                          : tenant.status}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {tenant.isClinic ? "Clínica Multi-Profissional" : "Profissional Solo"}
+                      </Badge>
+                      {tenant.webhookHealthy ? (
+                        <Badge variant="outline" className="text-emerald-600 border-emerald-500/40 gap-1">
+                          <CheckCircle2 className="h-3 w-3" /> Webhook OK
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-amber-600 border-amber-500/40 gap-1">
+                          <ShieldAlert className="h-3 w-3" /> Webhook Alerta
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {tenant.ownerName} ({tenant.crn}) · {tenant.ownerEmail} · MRR R$ {tenant.mrr.toFixed(2)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant={tenant.isClinic ? "default" : "outline"}
+                      className="h-8 text-xs gap-1"
+                      onClick={() => {
+                        toggleTenantClinicMode(tenant.id);
+                        toast.success(
+                          !tenant.isClinic
+                            ? `Modo Clínica ativado para ${tenant.name}! Equipe multi-profissional liberada.`
+                            : `${tenant.name} voltou para Modo Profissional Solo (menus de equipe ocultos).`
+                        );
+                      }}
+                    >
+                      <Building2 className="h-3.5 w-3.5" />
+                      {tenant.isClinic ? "Modo Clínica: ON" : "Ativar Modo Clínica"}
+                    </Button>
+
+                    <Select
+                      value={tenant.plan}
+                      onValueChange={(val) => {
+                        updateTenantPlan(tenant.id, val as SubscriptionPlan);
+                        toast.success(`Plano de ${tenant.name} alterado para ${val}.`);
+                      }}
+                    >
+                      <SelectTrigger className="w-[150px] h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="iniciante">Iniciante (R$ 29,90)</SelectItem>
+                        <SelectItem value="profissional">Profissional (R$ 59,90)</SelectItem>
+                        <SelectItem value="premium">Premium (R$ 129,90)</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Button
+                      size="sm"
+                      variant={tenant.status === "active" ? "destructive" : "default"}
+                      className="h-8 text-xs"
+                      onClick={() => {
+                        const next: SubscriptionStatus = tenant.status === "active" ? "suspended" : "active";
+                        toggleTenantStatus(tenant.id, next);
+                        toast.info(`Status atualizado para ${next === "active" ? "Ativo" : "Suspenso"}.`);
+                      }}
+                    >
+                      {tenant.status === "active" ? "Suspender" : "Ativar Conta"}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-3 pt-1">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">
+                      Pacientes: {tenant.patientsCount} / {tenant.maxPatients}
+                    </p>
+                    <Progress value={Math.min(100, (tenant.patientsCount / tenant.maxPatients) * 100)} className="h-1.5" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1">
+                      Uso de IA: {tenant.aiUsedMonth} / {tenant.aiMonthlyLimit} reqs ({aiPct}%)
+                    </p>
+                    <Progress value={aiPct} className="h-1.5" />
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Activity className="h-3.5 w-3.5 text-primary" />
+                    WhatsApp mês: <strong className="text-foreground">{tenant.whatsappMessagesMonth}</strong> msgs
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
