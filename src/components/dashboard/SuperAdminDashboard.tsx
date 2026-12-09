@@ -134,7 +134,7 @@ export function SuperAdminDashboard() {
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {tenant.ownerName} ({tenant.crn}) · {tenant.ownerEmail} · MRR R$ {tenant.mrr.toFixed(2)}
+                      {tenant.ownerName} ({tenant.crn}) · {tenant.ownerEmail} · Plano: <strong className="uppercase">{tenant.plan}</strong>
                     </p>
                   </div>
 
@@ -167,9 +167,9 @@ export function SuperAdminDashboard() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="iniciante">Iniciante (R$ 29,90)</SelectItem>
-                        <SelectItem value="profissional">Profissional (R$ 59,90)</SelectItem>
-                        <SelectItem value="premium">Premium (R$ 129,90)</SelectItem>
+                        <SelectItem value="iniciante">Iniciante</SelectItem>
+                        <SelectItem value="profissional">Profissional</SelectItem>
+                        <SelectItem value="premium">Premium</SelectItem>
                       </SelectContent>
                     </Select>
 
