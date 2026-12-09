@@ -61,6 +61,8 @@ export function NutritionistDashboard() {
   const { db, visiblePatients, isClinicMode, activeProfessional, reviewMealLog } = useAppState();
   const navigate = useNavigate();
   const [chartTab, setChartTab] = useState<"calorias" | "hidratacao" | "peso" | "glicemia">("calorias");
+
+  const visibleIds = new Set(visiblePatients.map((p) => p.id));
   const hasDiabetesPatients = visiblePatients.some((p) => p.diabetesTracking);
   const visibleGlucoseSeries = (db.glucoseLogs || [])
     .filter((g) => visibleIds.has(g.patientId))
@@ -71,8 +73,6 @@ export function NutritionistDashboard() {
       valor: g.measuredMgDl,
       meta: 140,
     }));
-
-  const visibleIds = new Set(visiblePatients.map((p) => p.id));
   const avgAdherence = Math.round(
     visiblePatients.reduce((acc, p) => acc + p.adherenceScore, 0) / Math.max(1, visiblePatients.length)
   );

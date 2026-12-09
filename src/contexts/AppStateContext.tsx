@@ -189,6 +189,19 @@ function loadInitialDb(): DemoDatabase {
         ...parsed,
         members: parsed.members?.length ? parsed.members : INITIAL_DEMO_DATABASE.members,
         messages: parsed.messages ?? INITIAL_DEMO_DATABASE.messages,
+        glucoseLogs: parsed.glucoseLogs?.length ? parsed.glucoseLogs : INITIAL_DEMO_DATABASE.glucoseLogs,
+        patients: (parsed.patients?.length ? parsed.patients : INITIAL_DEMO_DATABASE.patients).map((p) =>
+          p.id === "pat-camila" && p.diabetesTracking === undefined
+            ? {
+                ...p,
+                diabetesTracking: true,
+                diabetesType: "resistencia_insulina",
+                glucoseTargetMin: 70,
+                glucoseTargetMax: 140,
+                lastHba1c: 6.1,
+              }
+            : p
+        ),
         activeMemberId: parsed.activeMemberId ?? INITIAL_DEMO_DATABASE.activeMemberId,
         whatsappIntegration: {
           ...INITIAL_DEMO_DATABASE.whatsappIntegration,
