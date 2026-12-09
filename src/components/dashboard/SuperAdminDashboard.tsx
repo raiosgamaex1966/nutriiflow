@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { useAppState } from "@/contexts/AppStateContext";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import {
   Select,
@@ -15,7 +18,12 @@ import { toast } from "sonner";
 import type { SubscriptionPlan, SubscriptionStatus } from "@/types/nutriflow";
 
 export function SuperAdminDashboard() {
-  const { db, toggleTenantStatus, toggleTenantClinicMode, updateTenantPlan } = useAppState();
+  const { db, toggleTenantStatus, toggleTenantClinicMode, updateTenantPlan, updateTenantMrr } = useAppState();
+  const [planDefaults, setPlanDefaults] = useState<Record<SubscriptionPlan, string>>({
+    iniciante: "29.90",
+    profissional: "59.90",
+    premium: "129.90",
+  });
 
   const activeTenants = db.tenants.filter((t) => t.status === "active" || t.status === "trialing");
   const totalMrr = db.tenants
@@ -85,6 +93,52 @@ export function SuperAdminDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Tabela Base de Valores (Uso Interno Super Admin) */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Definir Valores de Referência por Plano (Uso Interno Super Admin)</CardTitle>
+          <CardDescription>
+            Estes valores ficam visíveis apenas aqui no Super Admin. Na tela pública e de assinatura aparece &quot;Consultar Agente de Vendas (22) 99219-6411&quot;.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-3">
+          {(
+            [
+              { key: "iniciante", label: "Iniciante (R$/mês)" },
+              { key: "profissional", label: "Profissional (R$/mês)" },
+              { key: "premium", label: "Premium (R$/mês)" },
+            ] as { key: SubscriptionPlan; label: string }[]
+          ).map((item) => (
+            <div key={item.key} className="flex items-end gap-2">
+              <div className="flex-1">
+                <Label className="text-xs">{item.label}</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={planDefaults[item.key]}
+                  onChange={(e) => setPlanDefaults((prev) => ({ ...prev, [item.key]: e.target.value }))}
+                  className="h-9"
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9"
+                onClick={() => {
+                  const val = parseFloat(planDefaults[item.key]) || 0;
+                  db.tenants
+                    .filter((t) => t.plan === item.key)
+                    .forEach((t) => updateTenantMrr(t.id, val));
+                  toast.success(`Valor do plano ${item.key} atualizado para R$ ${val.toFixed(2).replace(".", ",")}!`);
+                }}
+              >
+                Aplicar
+              </Button>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {/* Gestão de Tenants */}
       <Card>
@@ -159,11 +213,14 @@ export function SuperAdminDashboard() {
                     <Select
                       value={tenant.plan}
                       onValueChange={(val) => {
-                        updateTenantPlan(tenant.id, val as SubscriptionPlan);
-                        toast.success(`Plano de ${tenant.name} alterado para ${val}.`);
+                        const nextPlan = val as SubscriptionPlan;
+                        updateTenantPlan(tenant.id, nextPlan);
+                        const baseVal = parseFloat(planDefaults[nextPlan]);
+                        if (!isNaN(baseVal)) updateTenantMrr(tenant.id, baseVal);
+                        toast.success(`Plano de ${tenant.name} alterado para ${nextPlan}.`);
                       }}
                     >
-                      <SelectTrigger className="w-[150px] h-8 text-xs">
+                      <SelectTrigger className="w-[140px] h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -172,6 +229,18 @@ export function SuperAdminDashboard() {
                         <SelectItem value="premium">Premium</SelectItem>
                       </SelectContent>
                     </Select>
+
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-muted-foreground">R$</span>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        className="w-24 h-8 text-xs"
+                        value={tenant.mrr}
+                        onChange={(e) => updateTenantMrr(tenant.id, parseFloat(e.target.value) || 0)}
+                        title="Valor mensal personalizado para este assinante"
+                      />
+                    </div>
 
                     <Button
                       size="sm"

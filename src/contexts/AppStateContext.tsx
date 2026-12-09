@@ -150,6 +150,7 @@ interface AppStateContextType {
   toggleTenantStatus: (tenantId: string, status: SubscriptionStatus) => void;
   toggleTenantClinicMode: (tenantId: string) => void;
   updateTenantPlan: (tenantId: string, plan: SubscriptionPlan) => void;
+  updateTenantMrr: (tenantId: string, mrr: number) => void;
   addClinicMember: (input: Omit<ClinicMember, "id" | "active">) => void;
   toggleMemberActive: (memberId: string) => void;
   setActiveMember: (memberId: string) => void;
@@ -889,14 +890,21 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   };
 
   const updateTenantPlan = (tenantId: string, plan: SubscriptionPlan) => {
-    const planSpecs: Record<SubscriptionPlan, { mrr: number; maxPatients: number; aiMonthlyLimit: number }> = {
-      iniciante: { mrr: 29.9, maxPatients: 15, aiMonthlyLimit: 100 },
-      profissional: { mrr: 59.9, maxPatients: 50, aiMonthlyLimit: 300 },
-      premium: { mrr: 129.9, maxPatients: 999, aiMonthlyLimit: 2000 },
+    const planSpecs: Record<SubscriptionPlan, { maxPatients: number; aiMonthlyLimit: number }> = {
+      iniciante: { maxPatients: 15, aiMonthlyLimit: 100 },
+      profissional: { maxPatients: 50, aiMonthlyLimit: 300 },
+      premium: { maxPatients: 999, aiMonthlyLimit: 2000 },
     };
     setDb((prev) => ({
       ...prev,
       tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, plan, ...planSpecs[plan] } : t)),
+    }));
+  };
+
+  const updateTenantMrr = (tenantId: string, mrr: number) => {
+    setDb((prev) => ({
+      ...prev,
+      tenants: prev.tenants.map((t) => (t.id === tenantId ? { ...t, mrr: Math.max(0, mrr) } : t)),
     }));
   };
 
@@ -1046,6 +1054,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         toggleTenantStatus,
         toggleTenantClinicMode,
         updateTenantPlan,
+        updateTenantMrr,
         addClinicMember,
         toggleMemberActive,
         setActiveMember,
