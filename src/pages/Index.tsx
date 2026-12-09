@@ -158,25 +158,24 @@ export default function Index() {
         <div className="container max-w-5xl px-4">
           <div className="text-center mb-10">
             <h2 className="text-3xl font-bold mb-2">Planos SaaS para Nutricionistas & Clínicas</h2>
-            <p className="text-muted-foreground">Gerenciados pelo Super Admin com Stripe / Checkout</p>
+            <p className="text-muted-foreground">
+              Compare os recursos de cada plano · Valores sob consulta com o Agente de Vendas: <strong>(22) 99219-6411</strong>
+            </p>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
             {[
               {
                 name: "Iniciante",
-                price: "R$ 29,90",
-                items: ["Até 15 pacientes", "Portal do Paciente", "Tabela TACO/TBCA", "100 reqs IA/mês"],
+                items: ["Até 15 pacientes", "Portal do Paciente", "Tabela TACO/TBCA", "Controle Glicêmico", "100 reqs IA/mês"],
               },
               {
                 name: "Profissional",
-                price: "R$ 59,90",
                 featured: true,
-                items: ["Até 50 pacientes", "WhatsApp + Anti-Ban 7 Camadas", "300 reqs IA/mês", "Agenda & Anamnese"],
+                items: ["Até 50 pacientes", "WhatsApp + Anti-Ban 7 Camadas", "300 reqs IA/mês", "Agenda & Anamnese", "Controle Glicêmico"],
               },
               {
                 name: "Premium",
-                price: "R$ 129,90",
-                items: ["Pacientes ilimitados", "2.000 reqs IA/mês", "Múltiplas instâncias WhatsApp", "Exportação PDF/CSV"],
+                items: ["Pacientes ilimitados", "2.000 reqs IA/mês", "Múltiplas instâncias WhatsApp", "Exportação PDF/CSV", "Suporte Prioritário"],
               },
             ].map((plan) => (
               <Card key={plan.name} className={plan.featured ? "border-primary shadow-md" : ""}>
@@ -185,10 +184,17 @@ export default function Index() {
                     <CardTitle>{plan.name}</CardTitle>
                     {plan.featured && <Badge>Recomendado</Badge>}
                   </div>
-                  <p className="text-3xl font-bold pt-2">
-                    {plan.price}
-                    <span className="text-xs font-normal text-muted-foreground">/mês</span>
-                  </p>
+                  <div className="pt-2 space-y-0.5">
+                    <p className="text-sm font-semibold text-primary">Consultar o Agente de Vendas</p>
+                    <a
+                      href="https://wa.me/5522992196411"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm font-bold hover:underline block"
+                    >
+                      (22) 99219-6411
+                    </a>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-2.5">
                   {plan.items.map((feat) => (
