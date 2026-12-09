@@ -24,8 +24,15 @@ export function SuperAdminDashboard() {
     profissional: "59.90",
     premium: "129.90",
   });
+  const [overageUnitPrice, setOverageUnitPrice] = useState<string>("0.25");
+  const [extraSimulatedReqs, setExtraSimulatedReqs] = useState<Record<string, number>>({});
 
+  const parsedOveragePrice = Math.max(0, parseFloat(overageUnitPrice) || 0);
   const activeTenants = db.tenants.filter((t) => t.status === "active" || t.status === "trialing");
+  const totalOverageAll = db.tenants.reduce((acc, t) => {
+    const used = t.aiUsedMonth + (extraSimulatedReqs[t.id] || 0);
+    return acc + Math.max(0, used - t.aiMonthlyLimit) * parsedOveragePrice;
+  }, 0);
   const totalMrr = db.tenants
     .filter((t) => t.status === "active")
     .reduce((acc, t) => acc + t.mrr, 0);
@@ -55,8 +62,11 @@ export function SuperAdminDashboard() {
             <DollarSign className="h-4 w-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">R$ {totalMrr.toFixed(2).replace(".", ",")}</div>
-            <p className="text-xs text-muted-foreground">{activeTenants.length} workspaces ativos</p>
+            <div className="text-2xl font-bold">R$ {(totalMrr + totalOverageAll).toFixed(2).replace(".", ",")}</div>
+            <p className="text-xs text-muted-foreground">
+              {activeTenants.length} workspaces ativos
+              {totalOverageAll > 0 ? ` · +R$ ${totalOverageAll.toFixed(2).replace(".", ",")} excedente` : ""}
+            </p>
           </CardContent>
         </Card>
 
@@ -102,7 +112,7 @@ export function SuperAdminDashboard() {
             Estes valores ficam visíveis apenas aqui no Super Admin. Na tela pública e de assinatura aparece &quot;Consultar Agente de Vendas (22) 99219-6411&quot;.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-3">
+        <CardContent className="grid gap-3 sm:grid-cols-4">
           {(
             [
               { key: "iniciante", label: "Iniciante (R$/mês)" },
@@ -137,6 +147,16 @@ export function SuperAdminDashboard() {
               </Button>
             </div>
           ))}
+          <div>
+            <Label className="text-xs">Valor por req excedente (R$)</Label>
+            <Input
+              type="number"
+              step="0.01"
+              value={overageUnitPrice}
+              onChange={(e) => setOverageUnitPrice(e.target.value)}
+              className="h-9"
+            />
+          </div>
         </CardContent>
       </Card>
 
@@ -150,7 +170,11 @@ export function SuperAdminDashboard() {
         </CardHeader>
         <CardContent className="space-y-4">
           {db.tenants.map((tenant) => {
-            const aiPct = Math.min(100, Math.round((tenant.aiUsedMonth / tenant.aiMonthlyLimit) * 100));
+            const usedReqs = tenant.aiUsedMonth + (extraSimulatedReqs[tenant.id] || 0);
+            const aiPct = Math.min(100, Math.round((usedReqs / tenant.aiMonthlyLimit) * 100));
+            const overageReqs = Math.max(0, usedReqs - tenant.aiMonthlyLimit);
+            const overageCost = overageReqs * parsedOveragePrice;
+            const totalToCharge = tenant.mrr + overageCost;
             return (
               <div key={tenant.id} className="p-4 rounded-xl border space-y-3">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -265,10 +289,36 @@ export function SuperAdminDashboard() {
                     <Progress value={Math.min(100, (tenant.patientsCount / tenant.maxPatients) * 100)} className="h-1.5" />
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground mb-1">
-                      Uso de IA: {tenant.aiUsedMonth} / {tenant.aiMonthlyLimit} reqs ({aiPct}%)
-                    </p>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <p className="text-xs text-muted-foreground">
+                        Uso de IA: {usedReqs} / {tenant.aiMonthlyLimit} reqs ({aiPct}%)
+                      </p>
+                      <button
+                        type="button"
+                        className="text-[11px] text-primary hover:underline font-medium"
+                        onClick={() =>
+                          setExtraSimulatedReqs((prev) => ({
+                            ...prev,
+                            [tenant.id]: (prev[tenant.id] || 0) + 20,
+                          }))
+                        }
+                      >
+                        +20 reqs
+                      </button>
+                    </div>
                     <Progress value={aiPct} className="h-1.5" />
+                    <p className="text-[11px] mt-1 font-medium">
+                      {overageReqs > 0 ? (
+                        <span className="text-amber-500">
+                          Excedente: +{overageReqs} reqs (+R$ {overageCost.toFixed(2).replace(".", ",")}) · Total: R${" "}
+                          {totalToCharge.toFixed(2).replace(".", ",")}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          Dentro da franquia · Total: R$ {totalToCharge.toFixed(2).replace(".", ",")}
+                        </span>
+                      )}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Activity className="h-3.5 w-3.5 text-primary" />
