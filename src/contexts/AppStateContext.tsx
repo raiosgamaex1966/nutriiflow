@@ -10,7 +10,10 @@ import type {
   Appointment,
   ClinicMember,
   CouncilType,
+  DiabetesType,
   FoodItem,
+  GlucoseContext,
+  GlucoseLog,
   KnowledgeArticle,
   MealLog,
   MealPlanItem,
@@ -80,7 +83,30 @@ interface AppStateContextType {
     heightCm: number;
     calorieGoal: number;
     waterGoalMl: number;
+    diabetesTracking?: boolean;
+    diabetesType?: DiabetesType;
+    glucoseTargetMin?: number;
+    glucoseTargetMax?: number;
+    lastHba1c?: number;
   }) => { ok: boolean; error?: string; patient?: PatientRecord };
+  updatePatientDiabetes: (
+    patientId: string,
+    patch: {
+      diabetesTracking: boolean;
+      diabetesType?: DiabetesType;
+      glucoseTargetMin?: number;
+      glucoseTargetMax?: number;
+      lastHba1c?: number;
+    }
+  ) => void;
+  addGlucoseLog: (input: {
+    patientId: string;
+    measuredMgDl: number;
+    context: GlucoseContext;
+    carbsG?: number;
+    notes?: string;
+    source?: GlucoseLog["source"];
+  }) => void;
   updatePatientAnamnesis: (patientId: string, anamnesis: PatientRecord["anamnesis"]) => void;
   acceptPatientLgpd: (patientId: string) => void;
   addProgressEntry: (input: {
@@ -368,10 +394,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       status: "ativo",
       primaryMemberId: activeProfessional.id,
       careTeamIds: [activeProfessional.id],
+      diabetesTracking: Boolean(input.diabetesTracking),
+      diabetesType: input.diabetesType || (input.diabetesTracking ? "tipo_2" : undefined),
+      glucoseTargetMin: input.glucoseTargetMin ?? 70,
+      glucoseTargetMax: input.glucoseTargetMax ?? 140,
+      lastHba1c: input.lastHba1c,
       anamnesis: {
         allergies: "Não informado",
         intolerances: "Não informado",
-        pathologies: "Nenhuma relatada",
+        pathologies: input.diabetesTracking ? "Acompanhamento glicêmico ativo" : "Nenhuma relatada",
         medications: "Nenhum",
         dietPreferences: "Em levantamento",
         activityLevel: "moderado",
@@ -395,6 +426,36 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       ],
     }));
     return { ok: true, patient: newPatient };
+  };
+
+  const updatePatientDiabetes: AppStateContextType["updatePatientDiabetes"] = (patientId, patch) => {
+    setDb((prev) => ({
+      ...prev,
+      patients: prev.patients.map((p) => (p.id === patientId ? { ...p, ...patch } : p)),
+    }));
+  };
+
+  const addGlucoseLog: AppStateContextType["addGlucoseLog"] = (input) => {
+    const mg = Math.max(30, Math.min(600, input.measuredMgDl));
+    const mmol = Number((mg / 18).toFixed(1));
+    const nowTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    setDb((prev) => ({
+      ...prev,
+      glucoseLogs: [
+        {
+          id: `glu-${Date.now()}`,
+          patientId: input.patientId,
+          measuredMgDl: mg,
+          measuredMmolL: mmol,
+          context: input.context,
+          carbsG: input.carbsG,
+          notes: input.notes,
+          source: input.source ?? "portal_paciente",
+          recordedAt: `Hoje · ${nowTime}`,
+        },
+        ...(prev.glucoseLogs || []),
+      ],
+    }));
   };
 
   const updatePatientAnamnesis = (patientId: string, anamnesis: PatientRecord["anamnesis"]) => {
@@ -940,6 +1001,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         db,
         resetDemoData,
         addPatient,
+        updatePatientDiabetes,
+        addGlucoseLog,
         updatePatientAnamnesis,
         acceptPatientLgpd,
         addProgressEntry,

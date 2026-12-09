@@ -16,10 +16,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Copy, Plus, Scale, ShieldCheck, Stethoscope, UserPlus } from "lucide-react";
+import { Activity, Copy, Plus, Scale, ShieldCheck, Stethoscope, UserPlus } from "lucide-react";
 import { calculateImc, sanitizeBrPhone } from "@/lib/phone";
 import { toast } from "sonner";
-import type { PatientRecord } from "@/types/nutriflow";
+import type { DiabetesType, PatientRecord } from "@/types/nutriflow";
 
 export default function Pacientes() {
   const {
@@ -27,6 +27,7 @@ export default function Pacientes() {
     visiblePatients,
     isClinicMode,
     addPatient,
+    updatePatientDiabetes,
     updatePatientAnamnesis,
     updatePatientCareTeam,
     addProgressEntry,
@@ -46,6 +47,11 @@ export default function Pacientes() {
   const [heightCm, setHeightCm] = useState("168");
   const [calorieGoal, setCalorieGoal] = useState("1850");
   const [waterGoalMl, setWaterGoalMl] = useState("2500");
+  const [diabetesTracking, setDiabetesTracking] = useState(false);
+  const [diabetesType, setDiabetesType] = useState<DiabetesType>("tipo_2");
+  const [glucoseTargetMin, setGlucoseTargetMin] = useState("70");
+  const [glucoseTargetMax, setGlucoseTargetMax] = useState("140");
+  const [lastHba1c, setLastHba1c] = useState("6.5");
 
   // Avaliação física rápida
   const [evalWeight, setEvalWeight] = useState("");
@@ -71,6 +77,11 @@ export default function Pacientes() {
       heightCm: Number(heightCm),
       calorieGoal: Number(calorieGoal),
       waterGoalMl: Number(waterGoalMl),
+      diabetesTracking,
+      diabetesType: diabetesTracking ? diabetesType : undefined,
+      glucoseTargetMin: diabetesTracking ? Number(glucoseTargetMin) || 70 : undefined,
+      glucoseTargetMax: diabetesTracking ? Number(glucoseTargetMax) || 140 : undefined,
+      lastHba1c: diabetesTracking && lastHba1c ? Number(lastHba1c) : undefined,
     });
     if (!res.ok) {
       toast.error(res.error);
@@ -185,6 +196,47 @@ export default function Pacientes() {
                     <Input type="number" value={waterGoalMl} onChange={(e) => setWaterGoalMl(e.target.value)} />
                   </div>
                 </div>
+                <div className="rounded-lg border p-3 space-y-2.5 bg-muted/20">
+                  <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={diabetesTracking}
+                      onChange={(e) => setDiabetesTracking(e.target.checked)}
+                    />
+                    <Activity className="h-4 w-4 text-primary" />
+                    Acompanhamento Glicêmico (Diabetes / Resistência à Insulina)
+                  </label>
+                  {diabetesTracking && (
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                      <div className="col-span-2 sm:col-span-4">
+                        <Label className="text-xs">Condição</Label>
+                        <select
+                          className="w-full h-9 rounded-md border bg-background px-2 text-sm"
+                          value={diabetesType}
+                          onChange={(e) => setDiabetesType(e.target.value as DiabetesType)}
+                        >
+                          <option value="tipo_2">Diabetes Tipo 2</option>
+                          <option value="tipo_1">Diabetes Tipo 1</option>
+                          <option value="pre_diabetes">Pré-diabetes</option>
+                          <option value="gestacional">Diabetes Gestacional</option>
+                          <option value="resistencia_insulina">Resistência à Insulina</option>
+                        </select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Alvo Mín (mg/dL)</Label>
+                        <Input type="number" value={glucoseTargetMin} onChange={(e) => setGlucoseTargetMin(e.target.value)} />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Alvo Máx (mg/dL)</Label>
+                        <Input type="number" value={glucoseTargetMax} onChange={(e) => setGlucoseTargetMax(e.target.value)} />
+                      </div>
+                      <div className="col-span-2">
+                        <Label className="text-xs">Última HbA1c (%)</Label>
+                        <Input type="number" step="0.1" value={lastHba1c} onChange={(e) => setLastHba1c(e.target.value)} />
+                      </div>
+                    </div>
+                  )}
+                </div>
                 <Button type="submit" className="w-full">
                   Salvar Paciente
                 </Button>
@@ -205,9 +257,16 @@ export default function Pacientes() {
                       <CardTitle className="text-base">{p.fullName}</CardTitle>
                       <CardDescription className="text-xs">{p.goal}</CardDescription>
                     </div>
-                    <Badge variant={p.lgpdConsent ? "default" : "secondary"} className="text-[10px]">
-                      {p.lgpdConsent ? "LGPD OK" : "LGPD Pendente"}
-                    </Badge>
+                    <div className="flex flex-col items-end gap-1">
+                      <Badge variant={p.lgpdConsent ? "default" : "secondary"} className="text-[10px]">
+                        {p.lgpdConsent ? "LGPD OK" : "LGPD Pendente"}
+                      </Badge>
+                      {p.diabetesTracking && (
+                        <Badge className="text-[10px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+                          Controle Glicêmico
+                        </Badge>
+                      )}
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3 text-sm">
@@ -334,6 +393,38 @@ export default function Pacientes() {
                       value={anamnesisDraft.routineNotes}
                       onChange={(e) => setAnamnesisDraft({ ...anamnesisDraft, routineNotes: e.target.value })}
                     />
+                  </div>
+                  <div className="rounded-lg border p-3 bg-muted/20 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <Activity className="h-3.5 w-3.5 text-primary" />
+                        Módulo ControlGlic (Acompanhamento Glicêmico)
+                      </span>
+                      <p className="text-muted-foreground mt-0.5">
+                        {selectedPatient.diabetesTracking
+                          ? `Ativo · Alvo ${selectedPatient.glucoseTargetMin ?? 70}–${selectedPatient.glucoseTargetMax ?? 140} mg/dL`
+                          : "Desativado para este paciente"}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={selectedPatient.diabetesTracking ? "default" : "outline"}
+                      onClick={() => {
+                        const next = !selectedPatient.diabetesTracking;
+                        updatePatientDiabetes(selectedPatient.id, {
+                          diabetesTracking: next,
+                          diabetesType: selectedPatient.diabetesType || "tipo_2",
+                          glucoseTargetMin: selectedPatient.glucoseTargetMin ?? 70,
+                          glucoseTargetMax: selectedPatient.glucoseTargetMax ?? 140,
+                          lastHba1c: selectedPatient.lastHba1c ?? 6.5,
+                        });
+                        setSelectedPatient({ ...selectedPatient, diabetesTracking: next });
+                        toast.success(next ? "Controle glicêmico ativado!" : "Controle glicêmico desativado.");
+                      }}
+                    >
+                      {selectedPatient.diabetesTracking ? "Ativo (Desativar)" : "Ativar Controle Glicêmico"}
+                    </Button>
                   </div>
                   {isClinicMode && (
                     <div className="p-3 rounded-lg border bg-muted/20 space-y-2">

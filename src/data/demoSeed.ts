@@ -6,6 +6,7 @@ import type {
   ClinicalMessage,
   CouncilType,
   FoodItem,
+  GlucoseLog,
   HydrationLog,
   MealLog,
   MealPlanItem,
@@ -37,6 +38,7 @@ export interface DemoDatabase {
   mealPlan: MealPlanItem[];
   mealLogs: MealLog[];
   hydrationLogs: HydrationLog[];
+  glucoseLogs: GlucoseLog[];
   shoppingList: ShoppingItem[];
   appointments: Appointment[];
   antiBan: AntiBanConfig;
@@ -209,6 +211,11 @@ export const INITIAL_DEMO_DATABASE: DemoDatabase = {
       status: "ativo",
       primaryMemberId: "mem-sofia",
       careTeamIds: ["mem-sofia", "mem-carlos"],
+      diabetesTracking: true,
+      diabetesType: "resistencia_insulina",
+      glucoseTargetMin: 70,
+      glucoseTargetMax: 140,
+      lastHba1c: 6.1,
       anamnesis: {
         allergies: "Camarão",
         intolerances: "Leve intolerância à lactose",
@@ -425,6 +432,61 @@ export const INITIAL_DEMO_DATABASE: DemoDatabase = {
     { id: "sh-7", patientId: "pat-camila", name: "Aveia em flocos", quantity: "500g", category: "Grãos", checked: false },
     { id: "sh-8", patientId: "pat-camila", name: "Iogurte natural zero lactose", quantity: "7 potes", category: "Laticínios", checked: false },
     { id: "sh-9", patientId: "pat-camila", name: "Azeite de oliva extravirgem", quantity: "500ml", category: "Outros", checked: true },
+  ],
+  glucoseLogs: [
+    {
+      id: "glu-1",
+      patientId: "pat-camila",
+      measuredMgDl: 96,
+      measuredMmolL: 5.3,
+      context: "jejum",
+      notes: "Jejum matinal dentro da meta",
+      source: "whatsapp_ai",
+      recordedAt: "Seg · 07:30",
+    },
+    {
+      id: "glu-2",
+      patientId: "pat-camila",
+      measuredMgDl: 128,
+      measuredMmolL: 7.1,
+      context: "pos_prandial_2h",
+      carbsG: 42,
+      notes: "2h após almoço (salmão + quinoa)",
+      source: "portal_paciente",
+      recordedAt: "Ter · 14:15",
+    },
+    {
+      id: "glu-3",
+      patientId: "pat-camila",
+      measuredMgDl: 148,
+      measuredMmolL: 8.2,
+      context: "pos_prandial_2h",
+      carbsG: 58,
+      notes: "Leve elevação após lanche",
+      source: "whatsapp_ai",
+      recordedAt: "Qua · 17:40",
+    },
+    {
+      id: "glu-4",
+      patientId: "pat-camila",
+      measuredMgDl: 102,
+      measuredMmolL: 5.7,
+      context: "jejum",
+      notes: "Estável após caminhada noturna",
+      source: "portal_paciente",
+      recordedAt: "Qui · 07:45",
+    },
+    {
+      id: "glu-5",
+      patientId: "pat-camila",
+      measuredMgDl: 121,
+      measuredMmolL: 6.7,
+      context: "pos_prandial_2h",
+      carbsG: 38,
+      notes: "Resposta pós-prandial excelente",
+      source: "whatsapp_ai",
+      recordedAt: "Sex · 14:05",
+    },
   ],
   appointments: [
     {

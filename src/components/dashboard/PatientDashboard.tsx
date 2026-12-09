@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  Activity,
   CheckCircle2,
   Droplets,
   Flame,
@@ -17,6 +18,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { toast } from "sonner";
+import type { GlucoseContext } from "@/types/nutriflow";
 
 export function PatientDashboard() {
   const {
@@ -24,6 +26,7 @@ export function PatientDashboard() {
     db,
     addHydration,
     addMealLog,
+    addGlucoseLog,
     addProgressEntry,
     acceptPatientLgpd,
   } = useAppState();
@@ -32,6 +35,9 @@ export function PatientDashboard() {
   const [quickWeight, setQuickWeight] = useState(String(activePatient.currentWeight));
   const [mealDesc, setMealDesc] = useState("");
   const [mealKcal, setMealKcal] = useState("380");
+  const [glucoseMgDl, setGlucoseMgDl] = useState("112");
+  const [glucoseContext, setGlucoseContext] = useState<GlucoseContext>("pos_prandial_2h");
+  const [glucoseNotes, setGlucoseNotes] = useState("");
 
   const patientHydrationLogs = db.hydrationLogs.filter((h) => h.patientId === activePatient.id);
   const totalWaterMl = patientHydrationLogs.reduce((acc, h) => acc + h.volumeMl, 0);
@@ -81,6 +87,27 @@ export function PatientDashboard() {
       notes: "Atualizado pelo Portal do Paciente",
     });
     toast.success(`Peso ${w} kg atualizado com cálculo de IMC!`);
+  };
+
+  const patientGlucoseLogs = (db.glucoseLogs || []).filter((g) => g.patientId === activePatient.id);
+  const targetMin = activePatient.glucoseTargetMin ?? 70;
+  const targetMax = activePatient.glucoseTargetMax ?? 140;
+
+  const handleQuickGlucose = (e: React.FormEvent) => {
+    e.preventDefault();
+    const mg = Number(glucoseMgDl);
+    if (!mg || mg < 30 || mg > 600) return;
+    addGlucoseLog({
+      patientId: activePatient.id,
+      measuredMgDl: mg,
+      context: glucoseContext,
+      notes: glucoseNotes.trim() || undefined,
+      source: "portal_paciente",
+    });
+    setGlucoseNotes("");
+    const statusMsg =
+      mg < targetMin ? "Atenção: abaixo da meta (hipoglicemia)." : mg <= targetMax ? "Dentro da faixa-alvo!" : "Acima da meta.";
+    toast.success(`Glicemia ${mg} mg/dL (${(mg / 18).toFixed(1)} mmol/L) registrada. ${statusMsg}`);
   };
 
   return (
@@ -202,6 +229,88 @@ export function PatientDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Controle Glicêmico (ControlGlic integrado) */}
+      {activePatient.diabetesTracking && (
+        <Card className="border-emerald-500/30">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-emerald-500" />
+                  Controle Glicêmico (ControlGlic)
+                </CardTitle>
+                <CardDescription>
+                  Faixa-alvo: {targetMin}–{targetMax} mg/dL
+                  {activePatient.lastHba1c ? ` · Última HbA1c: ${activePatient.lastHba1c}%` : ""}
+                </CardDescription>
+              </div>
+              <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
+                Ativo no Prontuário
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 lg:grid-cols-2">
+            <form onSubmit={handleQuickGlucose} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs">Medição (mg/dL)</Label>
+                  <Input
+                    type="number"
+                    value={glucoseMgDl}
+                    onChange={(e) => setGlucoseMgDl(e.target.value)}
+                    placeholder="Ex: 118"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs">Momento</Label>
+                  <select
+                    className="w-full h-10 rounded-md border bg-background px-2 text-sm"
+                    value={glucoseContext}
+                    onChange={(e) => setGlucoseContext(e.target.value as GlucoseContext)}
+                  >
+                    <option value="jejum">Jejum</option>
+                    <option value="pre_refeicao">Pré-refeição</option>
+                    <option value="pos_prandial_2h">2h Pós-prandial</option>
+                    <option value="dormir">Antes de dormir</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Observação opcional (ex: após almoço)"
+                  value={glucoseNotes}
+                  onChange={(e) => setGlucoseNotes(e.target.value)}
+                />
+                <Button type="submit" className="shrink-0">
+                  Registrar
+                </Button>
+              </div>
+            </form>
+
+            <div className="space-y-2 max-h-36 overflow-y-auto">
+              {patientGlucoseLogs.slice(0, 4).map((g) => {
+                const inRange = g.measuredMgDl >= targetMin && g.measuredMgDl <= targetMax;
+                return (
+                  <div key={g.id} className="p-2.5 rounded-lg border bg-muted/30 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-semibold">
+                        {g.measuredMgDl} mg/dL ({g.measuredMmolL} mmol/L)
+                      </span>
+                      <p className="text-muted-foreground">
+                        {g.recordedAt} {g.notes ? `· ${g.notes}` : ""}
+                      </p>
+                    </div>
+                    <Badge variant={inRange ? "default" : "destructive"} className="text-[10px]">
+                      {inRange ? "Na meta" : g.measuredMgDl < targetMin ? "Baixa" : "Elevada"}
+                    </Badge>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Registrar refeição rápida + histórico */}
       <div className="grid gap-6 lg:grid-cols-2">

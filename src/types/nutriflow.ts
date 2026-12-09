@@ -75,6 +75,27 @@ export interface ProgressEntry {
   notes?: string;
 }
 
+export type DiabetesType =
+  | "tipo_1"
+  | "tipo_2"
+  | "pre_diabetes"
+  | "gestacional"
+  | "resistencia_insulina";
+
+export type GlucoseContext = "jejum" | "pre_refeicao" | "pos_prandial_2h" | "dormir";
+
+export interface GlucoseLog {
+  id: string;
+  patientId: string;
+  measuredMgDl: number;
+  measuredMmolL: number;
+  context: GlucoseContext;
+  carbsG?: number;
+  notes?: string;
+  source: "portal_paciente" | "whatsapp_ai" | "nutricionista";
+  recordedAt: string;
+}
+
 export interface PatientRecord {
   id: string;
   workspaceId: string;
@@ -98,6 +119,11 @@ export interface PatientRecord {
   status: "ativo" | "pausado";
   primaryMemberId?: string;
   careTeamIds?: string[];
+  diabetesTracking?: boolean;
+  diabetesType?: DiabetesType;
+  glucoseTargetMin?: number;
+  glucoseTargetMax?: number;
+  lastHba1c?: number;
   anamnesis: AnamnesisRecord;
 }
 

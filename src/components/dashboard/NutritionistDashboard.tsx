@@ -60,7 +60,17 @@ const CHART_DATA = {
 export function NutritionistDashboard() {
   const { db, visiblePatients, isClinicMode, activeProfessional, reviewMealLog } = useAppState();
   const navigate = useNavigate();
-  const [chartTab, setChartTab] = useState<"calorias" | "hidratacao" | "peso">("calorias");
+  const [chartTab, setChartTab] = useState<"calorias" | "hidratacao" | "peso" | "glicemia">("calorias");
+  const hasDiabetesPatients = visiblePatients.some((p) => p.diabetesTracking);
+  const visibleGlucoseSeries = (db.glucoseLogs || [])
+    .filter((g) => visibleIds.has(g.patientId))
+    .slice(0, 7)
+    .reverse()
+    .map((g) => ({
+      dia: g.recordedAt.split("·")[0].trim(),
+      valor: g.measuredMgDl,
+      meta: 140,
+    }));
 
   const visibleIds = new Set(visiblePatients.map((p) => p.id));
   const avgAdherence = Math.round(
@@ -181,12 +191,13 @@ export function NutritionistDashboard() {
                 <TabsTrigger value="calorias">Calorias</TabsTrigger>
                 <TabsTrigger value="hidratacao">Hidratação</TabsTrigger>
                 <TabsTrigger value="peso">Peso</TabsTrigger>
+                {hasDiabetesPatients && <TabsTrigger value="glicemia">Glicemia</TabsTrigger>}
               </TabsList>
             </Tabs>
           </CardHeader>
           <CardContent className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={CHART_DATA[chartTab]}>
+              <AreaChart data={chartTab === "glicemia" ? visibleGlucoseSeries : CHART_DATA[chartTab]}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
                 <XAxis dataKey="dia" className="text-xs" />
                 <YAxis className="text-xs" />
@@ -219,7 +230,14 @@ export function NutritionistDashboard() {
                 onClick={() => navigate("/pacientes")}
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">{p.fullName}</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-sm font-medium truncate">{p.fullName}</p>
+                    {p.diabetesTracking && (
+                      <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                        Glicemia
+                      </Badge>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {p.currentWeight} kg → Meta {p.targetWeight} kg
                   </p>
